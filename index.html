@@ -147,6 +147,30 @@
   }
   .lesson p { font-family: var(--read); font-size: 17px; line-height: 1.65; margin: 0 0 13px; max-width: 64ch; }
 
+  .fig {
+    margin: 20px 0 26px; padding: 0; max-width: 100%;
+    display: flex; flex-direction: column; gap: 7px;
+  }
+  .fig img {
+    display: block; width: 100%; height: auto; cursor: zoom-in;
+    border: 1px solid var(--line); border-radius: var(--r); background: #fff;
+  }
+  .fig figcaption {
+    font-family: var(--mono); font-size: 11.5px; line-height: 1.45; color: var(--fg-mute);
+    border-left: 2px solid var(--accent); padding-left: 9px;
+  }
+  .fig .slideref { font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--fg-mute); }
+
+  .lightbox {
+    position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+    background: rgba(8, 12, 14, .92); padding: 20px; cursor: zoom-out;
+  }
+  .lightbox img { max-width: 100%; max-height: 88vh; border-radius: var(--r); background: #fff; }
+  .lightbox .cap {
+    position: absolute; left: 0; right: 0; bottom: 14px; text-align: center;
+    font-family: var(--mono); font-size: 12px; color: #DFE7E6; padding: 0 24px;
+  }
+
   .gloss { margin-top: 34px; border-top: 1px solid var(--line); padding-top: 18px; }
   .gloss dl { margin: 12px 0 0; display: grid; grid-template-columns: minmax(130px, 210px) 1fr; gap: 9px 18px; }
   .gloss dt { font-weight: 650; font-size: 14.5px; }
@@ -492,6 +516,13 @@
     (t.sections || []).forEach(function (s) {
       h += '<h3>' + esc(s.h) + '</h3>';
       (s.p || []).forEach(function (par) { h += '<p>' + esc(par) + '</p>'; });
+      (s.figs || []).forEach(function (f) {
+        h += '<figure class="fig">' +
+             '<img src="' + esc(f.src) + '" alt="' + esc(f.cap) + '" loading="lazy" data-cap="' + esc(f.cap) + '">' +
+             '<figcaption>' + esc(f.cap) +
+             (f.ref ? ' <span class="slideref">' + esc(f.ref) + '</span>' : '') +
+             '</figcaption></figure>';
+      });
     });
     h += '</div>';
     if (t.glossary && t.glossary.length) {
@@ -884,8 +915,26 @@
     renderPath();
   }
 
+  /* ---------- figure lightbox ---------- */
+  function closeBox() {
+    var b = document.querySelector(".lightbox");
+    if (b) b.remove();
+  }
+  stage.addEventListener("click", function (e) {
+    var img = e.target.closest(".fig img");
+    if (!img) return;
+    closeBox();
+    var box = document.createElement("div");
+    box.className = "lightbox";
+    box.innerHTML = '<img src="' + esc(img.getAttribute("src")) + '" alt="">' +
+                    '<div class="cap">' + esc(img.dataset.cap || "") + '</div>';
+    box.addEventListener("click", closeBox);
+    document.body.appendChild(box);
+  });
+
   /* ---------- keyboard ---------- */
   document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && document.querySelector(".lightbox")) { closeBox(); return; }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     var k = e.key.toLowerCase();
     if (mode === "mock" && mkState && !mkState.done) {
