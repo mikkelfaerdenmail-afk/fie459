@@ -183,6 +183,14 @@
     padding: 3px 7px; border: 1px solid var(--line); border-radius: 2px; color: var(--fg-mute);
   }
   .chip.on { border-color: var(--accent); color: var(--accent); }
+  .chip.her { border-color: var(--gold); color: var(--gold); }
+
+  .hers {
+    border: 1px solid var(--gold); border-left-width: 3px; border-radius: var(--r);
+    padding: 16px 18px; margin-bottom: 34px;
+  }
+  .hers .levelhead { border-bottom-color: color-mix(in srgb, var(--gold) 40%, transparent); }
+  .hers .pill.open { border-color: var(--gold); color: var(--gold); }
   .qtext { font-size: 23px; line-height: 1.34; letter-spacing: -0.015em; text-wrap: balance; margin: 0 0 22px; font-weight: 600; }
 
   .opts { display: flex; flex-direction: column; gap: 8px; }
@@ -307,15 +315,21 @@
 
 <script src="course.js"></script>
 <script src="pairs.js"></script>
+<script src="samples.js"></script>
 <script>
 (function () {
   "use strict";
 
   var COURSE = window.COURSE || { topics: [] };
   var PAIRS = window.PAIRS || [];
+  var SAMPLES = window.SAMPLES || [];
   var TOPICS = COURSE.topics;
   var KEYS = ["A", "B", "C", "D"];
   var EXAM = new Date(2026, 11, 16, 9, 0, 0);
+  var TFWORDS = ["Yes", "No"];
+
+  /* her own questions, kept apart from everything I wrote */
+  SAMPLES.forEach(function (q, i) { q.id = "HER." + (i + 1); q.t = "HER"; q.lvl = 1; q.her = true; });
 
   var LEVELS = [
     { n: 1, name: "Level 1, the basics",
@@ -364,6 +378,7 @@
     return null;
   }
   function qsOf(tid, lvl) {
+    if (tid === "HER") return SAMPLES;
     return ALL.filter(function (q) { return q.t === tid && (!lvl || q.lvl === lvl); });
   }
   /* a question counts as learned once answered right at least once */
@@ -461,6 +476,21 @@
     }
     h += '</div>';
 
+    if (SAMPLES.length) {
+      var hp = progress("HER", 0);
+      h += '<section class="hers"><div class="levelhead">' +
+           '<h3>Her own questions</h3>' +
+           '<span class="pill open">Word for word</span>' +
+           '<span class="meta lab num">' + hp.done + ' / ' + hp.total + '</span></div>' +
+           '<p class="note" style="margin:0 0 14px">' +
+           'Eight questions she showed in the lecture on 27 October, with her own marking. ' +
+           'Everything else on this site is my reconstruction of the course. These eight are hers. ' +
+           'They are short, the wording is plain, and one of them marks an answer correct that her own slides argue against. ' +
+           'Know all eight cold.</p>' +
+           '<div class="actions" style="margin:0"><button class="btn" data-go="quiz:HER:0" type="button">Work through her eight</button></div>' +
+           '</section>';
+    }
+
     LEVELS.forEach(function (L, li) {
       var lp = levelProgress(L.n);
       var prevDone = li === 0 ? true : levelProgress(LEVELS[li - 1].n).pct === 100;
@@ -546,7 +576,7 @@
     var qs = qsOf(tid, lvl);
     var todo = qs.filter(function (q) { return !learned(q); });
     if (!todo.length) todo = qs;
-    run = { tid: tid, lvl: lvl, queue: shuffle(todo), done: 0, total: todo.length, right: 0 };
+    run = { tid: tid, lvl: lvl, her: tid === "HER", queue: shuffle(todo), done: 0, total: todo.length, right: 0 };
     view = "run"; mode = "path"; paintModes();
     nextInRun();
   }
@@ -561,15 +591,19 @@
     var t = topicOf(run.tid);
     var p = progress(run.tid, run.lvl);
     var pct = run.total ? Math.round((run.right / run.total) * 100) : 0;
-    var h = '<div class="meta"><span class="chip on">' + esc(t.id) + '</span><span class="chip">Level ' + run.lvl + '</span></div>';
+    var h = '<div class="meta">' + (run.her
+      ? '<span class="chip her">Her own questions</span>'
+      : '<span class="chip on">' + esc(t.id) + '</span><span class="chip">Level ' + run.lvl + '</span>') + '</div>';
     h += '<h2 class="qtext">' + run.right + ' of ' + run.total + ' right, ' + pct + '%</h2>';
-    h += '<p class="note">' + (p.complete
-      ? 'That clears level ' + run.lvl + ' for ' + esc(t.title) + '.'
-      : (p.total - p.done) + ' questions here are still not answered right once. They will come back the next time you open this.') + '</p>';
+    h += '<p class="note">' + (run.her
+      ? 'Those are the only questions written by her that exist outside the lecture room. Come back to them until all eight are automatic.'
+      : (p.complete
+        ? 'That clears level ' + run.lvl + ' for ' + esc(t.title) + '.'
+        : (p.total - p.done) + ' questions here are still not answered right once. They will come back the next time you open this.')) + '</p>';
     h += '<div class="actions" style="margin-top:22px">' +
-         (p.complete ? '' : '<button class="btn" data-go="quiz:' + run.tid + ':' + run.lvl + '" type="button">Go again</button>') +
-         '<button class="btn' + (p.complete ? '' : ' ghost') + '" data-go="path" type="button">Back to the course</button>' +
-         '<button class="btn ghost" data-go="read:' + run.tid + '" type="button">Reread the page</button></div>';
+         (p.complete && !run.her ? '' : '<button class="btn" data-go="quiz:' + run.tid + ':' + run.lvl + '" type="button">Go again</button>') +
+         '<button class="btn' + (p.complete && !run.her ? '' : ' ghost') + '" data-go="path" type="button">Back to the course</button>' +
+         (run.her ? '' : '<button class="btn ghost" data-go="read:' + run.tid + '" type="button">Reread the page</button>') + '</div>';
     stage.innerHTML = h;
     run = null;
   }
@@ -578,21 +612,23 @@
     stage.className = "stage";
     var t = topicOf(cur.t);
     var isTf = cur.k === "tf";
-    var base = isTf ? ["True", "False"] : cur.o;
+    var base = isTf ? TFWORDS : cur.o;
     curOrd = orderFor(cur);
     var opts = curOrd.map(function (k) { return base[k]; });
 
     var h = "";
     if (run) {
       var pct = run.total ? Math.round((run.done / run.total) * 100) : 0;
-      h += '<div class="runbar"><span class="lab">' + esc(t.title) + ' / level ' + run.lvl + '</span>' +
+      h += '<div class="runbar"><span class="lab">' +
+           (run.her ? "Her own questions" : esc(t ? t.title : cur.t) + ' / level ' + run.lvl) + '</span>' +
            '<span class="prog"><i style="width:' + pct + '%"></i></span>' +
            '<span class="lab num">' + run.done + ' / ' + run.total + '</span>' +
            '<button class="btn ghost sm" data-go="path" type="button">Leave</button></div>';
     }
-    h += '<div class="meta"><span class="chip on">' + esc(cur.t) + '</span>' +
-         '<span class="chip">Level ' + cur.lvl + '</span>' +
-         '<span class="chip">' + (isTf ? "True or false" : "Multiple choice") + '</span></div>';
+    h += '<div class="meta">' +
+         (cur.her ? '<span class="chip her">Hers, word for word</span>'
+                  : '<span class="chip on">' + esc(cur.t) + '</span><span class="chip">Level ' + cur.lvl + '</span>') +
+         '<span class="chip">' + (isTf ? "Yes or no" : "Multiple choice") + '</span></div>';
     h += '<h2 class="qtext">' + esc(cur.q) + '</h2><div class="opts" id="opts">';
     opts.forEach(function (o, i) {
       h += '<button class="opt" type="button" data-i="' + i + '">' +
@@ -734,8 +770,11 @@
   /* ---------- mock ---------- */
   var mkState = null, tick = null;
   function buildMock() {
-    var tf = shuffle(ALL.filter(function (q) { return q.k === "tf"; }));
-    var easy = shuffle(ALL.filter(function (q) { return q.k === "mc" && q.lvl <= 2; }));
+    /* her own questions always go in, since they are the only real ones */
+    var herTf = SAMPLES.filter(function (q) { return q.k === "tf"; });
+    var herMc = SAMPLES.filter(function (q) { return q.k === "mc"; });
+    var tf = herTf.concat(shuffle(ALL.filter(function (q) { return q.k === "tf"; })));
+    var easy = herMc.concat(shuffle(ALL.filter(function (q) { return q.k === "mc" && q.lvl <= 2; })));
     var hard = shuffle(ALL.filter(function (q) { return q.k === "mc" && q.lvl === 3; }));
     var p1 = tf.slice(0, 10);
     while (p1.length < 10 && easy.length) p1.push(easy.pop());
@@ -784,7 +823,7 @@
   function renderMockQ() {
     stage.className = "stage";
     var item = mkState.qs[mkState.i], q = item.q;
-    var base = q.k === "tf" ? ["True", "False"] : q.o;
+    var base = q.k === "tf" ? TFWORDS : q.o;
     var opts = item.ord.map(function (k) { return base[k]; });
     var picked = mkState.ans[mkState.i];
     var h = '<div class="mockhead"><span class="clock" id="clock">' +
@@ -871,12 +910,17 @@
     h += '<div class="bigscore"><span class="n1">' + got + '</span><span class="n2">of ' + max + ' points, ' + pct + '%</span></div>';
     h += '<p class="note">No grade boundary has been published, so read this as a position and not a grade. ' +
          'The useful part is the table and the ' + wrong.length + ' questions you missed, which are now waiting in Misses.</p>';
+    h += '<p class="note"><b>This mock is harder than her real exam probably is.</b> ' +
+         'Part three draws on level 3, and every wrong option here is built to tempt you. ' +
+         'All eight of her own sample questions sit at the level of my level 1, with options like Regulator and ' +
+         'Adding an ESG logo to fund marketing that nobody would pick. Expect to score higher on the day, and ' +
+         'to finish with time to spare. Do not read a middling score here as a middling grade.</p>';
     h += '<div class="tablewrap" style="margin-top:22px"><table class="score"><thead><tr>' +
          '<th>Topic</th><th>Points</th><th>Share</th><th style="width:38%"></th></tr></thead><tbody>';
-    TOPICS.forEach(function (t) {
+    TOPICS.concat([{ id: "HER", title: "Her own sample questions" }]).forEach(function (t) {
       var b = byT[t.id]; if (!b) return;
       var pc = Math.round((b.g / b.m) * 100);
-      h += '<tr><td>' + esc(t.id) + ' ' + esc(t.title) + '</td><td class="n">' + b.g + ' / ' + b.m +
+      h += '<tr><td>' + (t.id === "HER" ? '' : esc(t.id) + ' ') + esc(t.title) + '</td><td class="n">' + b.g + ' / ' + b.m +
            '</td><td class="n">' + pc + '%</td><td><div class="bar"><i style="width:' + pc + '%"></i></div></td></tr>';
     });
     h += '</tbody></table></div>';
@@ -884,7 +928,7 @@
       h += '<h3 class="lab" style="margin:28px 0 10px">What you missed</h3>';
       wrong.forEach(function (w) {
         var q = w.x.q;
-        var rawOpts = q.k === "tf" ? ["True", "False"] : q.o;
+        var rawOpts = q.k === "tf" ? TFWORDS : q.o;
         var opts = w.x.ord.map(function (k) { return rawOpts[k]; });
         var mine = mkState.ans[w.i];
         h += '<div class="expl" style="border-top-width:1px;margin-top:14px">' +
