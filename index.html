@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex, nofollow, noarchive"><meta name="color-scheme" content="light dark"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%8E%AF%3C/text%3E%3C/svg%3E"><title>FIE459 Exam Instrument</title>
 
+</head>
+<body>
 <style>
   :root {
     --ink:        #0D1317;
@@ -199,6 +201,33 @@
     color: var(--ember); border: 1px solid var(--ember); border-radius: 2px; padding: 0 4px;
   }
 
+  /* ---------- her promises ---------- */
+  .plsec { margin-bottom: 30px; }
+  .plsec .levelhead h3 { color: var(--fg); }
+  .plsec.rank1 .levelhead { border-bottom-color: color-mix(in srgb, var(--ember) 45%, transparent); }
+  .plsec.rank1 .pill.open { border-color: var(--ember); color: var(--ember); }
+  .plsec.rank2 .levelhead { border-bottom-color: color-mix(in srgb, var(--gold) 45%, transparent); }
+  .plsec.rank2 .pill.open { border-color: var(--gold); color: var(--gold); }
+
+  .plcard {
+    border: 1px solid var(--line); border-radius: var(--r);
+    background: var(--surface); padding: 15px 17px; margin-bottom: 11px;
+  }
+  .plsec.rank1 .plcard { border-left: 3px solid var(--ember); }
+  .plsec.rank2 .plcard { border-left: 3px solid var(--gold); }
+  .plsec.rank3 .plcard { border-left: 3px solid var(--line); }
+  .plhead { display: flex; align-items: baseline; gap: 12px; }
+  .plhead h4 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
+  .plhead .meta { margin: 0 0 0 auto; }
+  .pltask { margin: 6px 0 12px; font-family: var(--read); font-size: 15.5px; line-height: 1.55; color: var(--fg-mute); max-width: 68ch; }
+  .plq { margin: 0 0 9px; border-left: 2px solid var(--line); padding: 2px 0 2px 13px; }
+  .plq p { margin: 0 0 4px; font-family: var(--read); font-size: 15px; line-height: 1.52; max-width: 70ch; }
+  .plq p::before { content: '\201C'; } .plq p::after { content: '\201D'; }
+  .plq cite { font-style: normal; display: block; }
+  .plher { border-left: 3px solid var(--accent); padding: 2px 0 2px 13px; margin-top: 10px; }
+  .plher .lab { color: var(--accent); display: block; margin-bottom: 2px; }
+  .plher p { margin: 0; font-family: var(--read); font-size: 15.5px; }
+
   .hers {
     border: 1px solid var(--gold); border-left-width: 3px; border-radius: var(--r);
     padding: 16px 18px; margin-bottom: 34px;
@@ -306,13 +335,12 @@
     .gloss dd { margin-bottom: 9px; }
   }
 </style>
-</head>
-<body>
 
 <div class="topbar">
   <div class="wordmark">FIE459<span class="lab">16 Dec, <b id="cdDays">0</b> days</span></div>
   <div class="modes" id="modes">
     <button type="button" data-mode="path">Course</button>
+    <button type="button" data-mode="pledges">Her promises</button>
     <button type="button" data-mode="drill">Drill</button>
     <button type="button" data-mode="pairs">Confusions</button>
     <button type="button" data-mode="misses">Misses</button>
@@ -330,6 +358,7 @@
 <script src="course.js"></script>
 <script src="pairs.js"></script>
 <script src="samples.js"></script>
+<script src="pledges.js"></script>
 <script>
 (function () {
   "use strict";
@@ -337,6 +366,7 @@
   var COURSE = window.COURSE || { topics: [] };
   var PAIRS = window.PAIRS || [];
   var SAMPLES = window.SAMPLES || [];
+  var PLEDGES = window.PLEDGES || [];
   var TOPICS = COURSE.topics;
   var KEYS = ["A", "B", "C", "D"];
   var EXAM = new Date(2026, 11, 16, 9, 0, 0);
@@ -391,9 +421,37 @@
     for (var i = 0; i < TOPICS.length; i++) if (TOPICS[i].id === id) return TOPICS[i];
     return null;
   }
+  /* ---------- her promises ----------
+     Each pledge carries a pattern. A question belongs to the pledge when the
+     pattern hits its stem, its options or its explanation. Matching is done once
+     at load so the cards and the drill always agree. */
+  var PLMAP = {};
+  PLEDGES.forEach(function (p, i) {
+    p.n = i + 1;
+    var rx;
+    try { rx = new RegExp(p.m, "i"); } catch (e) { rx = null; }
+    PLMAP[p.id] = ALL.filter(function (q) {
+      if (q.pl === p.id) return true;
+      return rx ? rx.test(q.q + " " + (q.o || []).join(" ") + " " + (q.why || "")) : false;
+    });
+  });
+  function pledgeOf(id) {
+    for (var i = 0; i < PLEDGES.length; i++) if (PLEDGES[i].id === id) return PLEDGES[i];
+    return null;
+  }
+  function allPledged() {
+    var seen = {}, out = [];
+    PLEDGES.forEach(function (p) {
+      (PLMAP[p.id] || []).forEach(function (q) { if (!seen[q.id]) { seen[q.id] = 1; out.push(q); } });
+    });
+    return out;
+  }
+
   function qsOf(tid, lvl) {
     if (tid === "HER") return SAMPLES;
     if (tid === "PROMISED") return ALL.filter(function (q) { return q.pri === "promised"; });
+    if (tid === "PLALL") return allPledged();
+    if (tid.indexOf("PL.") === 0) return PLMAP[tid.slice(3)] || [];
     return ALL.filter(function (q) { return q.t === tid && (!lvl || q.lvl === lvl); });
   }
   function promisedIn(tid) {
@@ -504,10 +562,12 @@
            '<span class="meta lab num">' + pp.done + ' / ' + pp.total + '</span></div>' +
            '<p class="note" style="margin:0 0 14px">' +
            'We transcribed all twelve lecture recordings. These are the questions on concepts she said out loud ' +
-           'would be on the exam, in her own words. Double materiality, adverse selection, the four bond types, ' +
+           'would be on the exam. Double materiality, adverse selection, the four bond types, ' +
            'and the one nobody expects: equity as a call option on firm value. ' +
-           'Most of them sit in the lectures students treat as peripheral.</p>' +
-           '<div class="actions" style="margin:0"><button class="btn" data-go="quiz:PROMISED:0" type="button">Drill what she promised</button></div>' +
+           'Most of them sit in the lectures students treat as peripheral. ' +
+           'Her promises holds the exact sentences she said, with the lecture and the minute.</p>' +
+           '<div class="actions" style="margin:0"><button class="btn" data-go="quiz:PROMISED:0" type="button">Drill what she promised</button>' +
+           '<button class="btn ghost" data-go="pledges" type="button">Read her exact words</button></div>' +
            '</section>';
     }
 
@@ -560,10 +620,74 @@
     });
   }
 
+  /* ---------- her promises ---------- */
+  var RANKS = [
+    { n: 1, h: "She said the question, and the answer",
+      b: "One item only. In lecture 10 she stopped, said she might ask this, and then answered it herself. There is nothing else in twelve recordings at this strength." },
+    { n: 2, h: "She said it is going on the exam",
+      b: "A forward promise about the paper, in her own words. Not an inference from a slide, and not something a student reported." },
+    { n: 3, h: "She called it one of the most important things in the course",
+      b: "No mention of the exam, but the emphasis is unmistakable. One of these she introduced as the single sentence to take home." }
+  ];
+
+  function renderPledges() {
+    stage.className = "stage wide";
+    var pool = allPledged(), pp = progress("PLALL", 0);
+    var h = '<div class="nextup"><span class="lab">Straight from the recordings</span>' +
+            '<h2>What she actually committed to</h2>' +
+            '<p>We transcribed all twelve lecture recordings, about 110000 words of her speaking. ' +
+            'Every quote below is hers, word for word, with the lecture and the minute it was said at. ' +
+            'Nothing here is guessed from a slide. ' +
+            pool.length + ' questions on the site cover these ' + PLEDGES.length + ' items.</p>' +
+            '<div class="actions"><button class="btn" data-go="quiz:PLALL:0" type="button">Drill all of it</button>' +
+            '<span class="kbd num">' + pp.done + ' / ' + pp.total + ' done</span></div></div>';
+
+    h += '<p class="note" style="max-width:70ch;margin:0 0 26px">' +
+         'Read this as a ranking, not a syllabus. Her exam is still about 50 questions across the whole course, ' +
+         'so most of the paper will be ordinary material. These are the places where she told you in advance.</p>';
+
+    RANKS.forEach(function (R) {
+      var set = PLEDGES.filter(function (p) { return p.rank === R.n; });
+      if (!set.length) return;
+      h += '<section class="plsec rank' + R.n + '"><div class="levelhead">' +
+           '<h3>' + esc(R.h) + '</h3>' +
+           '<span class="pill open">' + set.length + (set.length === 1 ? ' item' : ' items') + '</span></div>' +
+           '<p class="note" style="margin:0 0 16px">' + esc(R.b) + '</p>';
+      set.forEach(function (p) {
+        var qs = PLMAP[p.id] || [], pr = progress("PL." + p.id, 0);
+        h += '<article class="plcard">' +
+             '<div class="plhead"><h4>' + esc(p.concept) + '</h4>' +
+             '<span class="meta lab num">' + pr.done + ' / ' + pr.total + '</span></div>' +
+             '<p class="pltask">' + esc(p.task) + '</p>';
+        p.quotes.forEach(function (q) {
+          h += '<blockquote class="plq"><p>' + esc(q.t) + '</p>' +
+               '<cite class="lab">' + esc(q.lec) + ', ' + esc(q.ts) + '</cite></blockquote>';
+        });
+        if (p.her) h += '<div class="plher"><span class="lab">Her answer, out loud</span><p>' + esc(p.her) + '</p></div>';
+        h += '<div class="actions" style="margin:12px 0 0">' +
+             (qs.length
+               ? '<button class="btn sm" data-go="quiz:PL.' + p.id + ':0" type="button">Drill these ' + qs.length + '</button>'
+               : '<span class="kbd">No questions on this yet</span>') +
+             '<span class="meter" style="flex:1;max-width:160px"><i style="width:' + pr.pct + '%"></i></span>' +
+             '</div></article>';
+      });
+      h += '</section>';
+    });
+
+    h += '<p class="note" style="max-width:70ch;margin-top:30px">' +
+         'Two things she ruled out, also in her own words. She will not test the theory behind debt overhang ' +
+         'and asset substitution, only the plain language idea. And the sample questions shown in the two guest ' +
+         'lectures were never published, so nobody outside the room has them.</p>';
+
+    stage.innerHTML = h;
+    window.scrollTo(0, 0);
+  }
+
   stage.addEventListener("click", function (e) {
     var b = e.target.closest("[data-go]"); if (!b) return;
     var parts = b.dataset.go.split(":");
     if (parts[0] === "read") { openLesson(parts[1]); }
+    else if (parts[0] === "pledges") { setMode("pledges"); }
     else if (parts[0] === "quiz") { startRun(parts[1], parseInt(parts[2], 10)); }
     else if (parts[0] === "mock") { setMode("mock"); }
     else if (parts[0] === "path") { setMode("path"); }
@@ -613,10 +737,17 @@
     var qs = qsOf(tid, lvl);
     var todo = qs.filter(function (q) { return !learned(q); });
     if (!todo.length) todo = qs;
-    run = { tid: tid, lvl: lvl, her: tid === "HER", special: tid === "HER" || tid === "PROMISED",
-            label: tid === "HER" ? "Her own questions" : (tid === "PROMISED" ? "What she promised to test" : null),
+    var pl = tid.indexOf("PL.") === 0 ? pledgeOf(tid.slice(3)) : null;
+    run = { tid: tid, lvl: lvl, her: tid === "HER",
+            special: tid === "HER" || tid === "PROMISED" || tid === "PLALL" || !!pl,
+            pledge: pl,
+            label: tid === "HER" ? "Her own questions"
+                 : (tid === "PROMISED" ? "What she promised to test"
+                 : (tid === "PLALL" ? "Everything she committed to"
+                 : (pl ? pl.concept : null))),
+            back: (pl || tid === "PLALL") ? "pledges" : "path",
             queue: shuffle(todo), done: 0, total: todo.length, right: 0 };
-    view = "run"; mode = "path"; paintModes();
+    view = "run"; mode = run.back; paintModes();
     nextInRun();
   }
   function nextInRun() {
@@ -627,6 +758,7 @@
   }
   function finishRun() {
     stage.className = "stage";
+    var bk = run.back || "path";
     var t = topicOf(run.tid);
     var p = progress(run.tid, run.lvl);
     var pct = run.total ? Math.round((run.right / run.total) * 100) : 0;
@@ -636,14 +768,18 @@
     h += '<h2 class="qtext">' + run.right + ' of ' + run.total + ' right, ' + pct + '%</h2>';
     h += '<p class="note">' + (run.her
       ? 'Those are the only questions written by her that exist outside the lecture room. Come back to them until all eight are automatic.'
-      : (run.tid === "PROMISED"
+      : (run.pledge
+        ? 'That is her ' + (run.pledge.rank === 1 ? 'one stated question and answer' : (run.pledge.rank === 2 ? 'promise that this goes on the exam' : 'strongest piece of emphasis')) + ', cleared. ' + esc(run.pledge.task)
+        : (run.tid === "PLALL"
+        ? 'That is every concept she committed to out loud, in one pass. If you are short of time before the exam, this is the pass to repeat.'
+        : (run.tid === "PROMISED"
         ? 'These are the concepts she said out loud would be on the exam. Nothing else on this site has that behind it, so these should be the last thing you look at before you walk in.'
         : (p.complete
           ? 'That clears level ' + run.lvl + ' for ' + esc(t.title) + '.'
-          : (p.total - p.done) + ' questions here are still not answered right once. They will come back the next time you open this.'))) + '</p>';
+          : (p.total - p.done) + ' questions here are still not answered right once. They will come back the next time you open this.'))))) + '</p>';
     h += '<div class="actions" style="margin-top:22px">' +
          (p.complete && !run.special ? '' : '<button class="btn" data-go="quiz:' + run.tid + ':' + run.lvl + '" type="button">Go again</button>') +
-         '<button class="btn' + (p.complete && !run.special ? '' : ' ghost') + '" data-go="path" type="button">Back to the course</button>' +
+         '<button class="btn' + (p.complete && !run.special ? '' : ' ghost') + '" data-go="' + bk + '" type="button">' + (bk === "pledges" ? 'Back to her promises' : 'Back to the course') + '</button>' +
          (run.special ? '' : '<button class="btn ghost" data-go="read:' + run.tid + '" type="button">Reread the page</button>') + '</div>';
     stage.innerHTML = h;
     run = null;
@@ -664,7 +800,7 @@
            (run.label ? esc(run.label) : esc(t ? t.title : cur.t) + ' / level ' + run.lvl) + '</span>' +
            '<span class="prog"><i style="width:' + pct + '%"></i></span>' +
            '<span class="lab num">' + run.done + ' / ' + run.total + '</span>' +
-           '<button class="btn ghost sm" data-go="path" type="button">Leave</button></div>';
+           '<button class="btn ghost sm" data-go="' + (run.back || "path") + '" type="button">Leave</button></div>';
     }
     h += '<div class="meta">' +
          (cur.her ? '<span class="chip her">Hers, word for word</span>'
@@ -995,6 +1131,7 @@
     stage.className = "stage";
     if (view === "run" && cur) { renderQuestion(); return; }
     if (mode === "path") { renderPath(); return; }
+    if (mode === "pledges") { renderPledges(); return; }
     if (mode === "drill") { renderDrill(); return; }
     if (mode === "pairs") { renderPair(); return; }
     if (mode === "misses") { renderMisses(); return; }
@@ -1046,5 +1183,6 @@
   render();
 })();
 </script>
+
 </body>
 </html>
