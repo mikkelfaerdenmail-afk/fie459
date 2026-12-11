@@ -184,6 +184,20 @@
   }
   .chip.on { border-color: var(--accent); color: var(--accent); }
   .chip.her { border-color: var(--gold); color: var(--gold); }
+  .chip.pri-promised { border-color: var(--ember); color: var(--ember); }
+  .chip.pri-heavy { border-color: var(--accent); color: var(--accent); }
+  .chip.pri-background { opacity: .6; }
+
+  .promised {
+    border: 1px solid var(--ember); border-left-width: 3px; border-radius: var(--r);
+    padding: 16px 18px; margin-bottom: 20px;
+  }
+  .promised .levelhead { border-bottom-color: color-mix(in srgb, var(--ember) 40%, transparent); }
+  .promised .pill.open { border-color: var(--ember); color: var(--ember); }
+  .tcard .flag {
+    font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--ember); border: 1px solid var(--ember); border-radius: 2px; padding: 0 4px;
+  }
 
   .hers {
     border: 1px solid var(--gold); border-left-width: 3px; border-radius: var(--r);
@@ -379,8 +393,13 @@
   }
   function qsOf(tid, lvl) {
     if (tid === "HER") return SAMPLES;
+    if (tid === "PROMISED") return ALL.filter(function (q) { return q.pri === "promised"; });
     return ALL.filter(function (q) { return q.t === tid && (!lvl || q.lvl === lvl); });
   }
+  function promisedIn(tid) {
+    return ALL.filter(function (q) { return q.t === tid && q.pri === "promised"; }).length;
+  }
+  var PRILABEL = { promised: "She promised this", heavy: "She spent a long time here", background: "She called this background" };
   /* a question counts as learned once answered right at least once */
   function learned(q) { var r = st.q[q.id]; return !!(r && r.r > 0); }
   function progress(tid, lvl) {
@@ -476,6 +495,22 @@
     }
     h += '</div>';
 
+    var promisedAll = qsOf("PROMISED", 0);
+    if (promisedAll.length) {
+      var pp = progress("PROMISED", 0);
+      h += '<section class="promised"><div class="levelhead">' +
+           '<h3>What she promised to test</h3>' +
+           '<span class="pill open">From the recordings</span>' +
+           '<span class="meta lab num">' + pp.done + ' / ' + pp.total + '</span></div>' +
+           '<p class="note" style="margin:0 0 14px">' +
+           'We transcribed all twelve lecture recordings. These are the questions on concepts she said out loud ' +
+           'would be on the exam, in her own words. Double materiality, adverse selection, the four bond types, ' +
+           'and the one nobody expects: equity as a call option on firm value. ' +
+           'Most of them sit in the lectures students treat as peripheral.</p>' +
+           '<div class="actions" style="margin:0"><button class="btn" data-go="quiz:PROMISED:0" type="button">Drill what she promised</button></div>' +
+           '</section>';
+    }
+
     if (SAMPLES.length) {
       var hp = progress("HER", 0);
       h += '<section class="hers"><div class="levelhead">' +
@@ -504,9 +539,11 @@
       TOPICS.forEach(function (t) {
         var p = progress(t.id, L.n);
         var cls = "tcard" + (p.complete && p.total ? " done" : "") + (prevDone ? "" : " dim");
+        var np = promisedIn(t.id);
         h += '<button class="' + cls + '" type="button" data-go="quiz:' + t.id + ':' + L.n + '">' +
              '<span class="r1"><span class="code">' + esc(t.id) + '</span>' +
-             '<span class="nm">' + esc(t.title) + '</span></span>';
+             '<span class="nm">' + esc(t.title) + '</span>' +
+             (np && L.n === 1 ? '<span class="flag">' + np + ' promised</span>' : '') + '</span>';
         if (L.n === 1) h += '<span class="one">' + esc(t.oneLine || "") + '</span>';
         h += '<span class="r3"><span class="meter"><i style="width:' + p.pct + '%"></i></span>' +
              '<span class="pc">' + p.done + '/' + p.total + '</span></span></button>';
@@ -576,7 +613,9 @@
     var qs = qsOf(tid, lvl);
     var todo = qs.filter(function (q) { return !learned(q); });
     if (!todo.length) todo = qs;
-    run = { tid: tid, lvl: lvl, her: tid === "HER", queue: shuffle(todo), done: 0, total: todo.length, right: 0 };
+    run = { tid: tid, lvl: lvl, her: tid === "HER", special: tid === "HER" || tid === "PROMISED",
+            label: tid === "HER" ? "Her own questions" : (tid === "PROMISED" ? "What she promised to test" : null),
+            queue: shuffle(todo), done: 0, total: todo.length, right: 0 };
     view = "run"; mode = "path"; paintModes();
     nextInRun();
   }
@@ -591,19 +630,21 @@
     var t = topicOf(run.tid);
     var p = progress(run.tid, run.lvl);
     var pct = run.total ? Math.round((run.right / run.total) * 100) : 0;
-    var h = '<div class="meta">' + (run.her
-      ? '<span class="chip her">Her own questions</span>'
+    var h = '<div class="meta">' + (run.special
+      ? '<span class="chip ' + (run.her ? 'her' : 'pri-promised') + '">' + esc(run.label) + '</span>'
       : '<span class="chip on">' + esc(t.id) + '</span><span class="chip">Level ' + run.lvl + '</span>') + '</div>';
     h += '<h2 class="qtext">' + run.right + ' of ' + run.total + ' right, ' + pct + '%</h2>';
     h += '<p class="note">' + (run.her
       ? 'Those are the only questions written by her that exist outside the lecture room. Come back to them until all eight are automatic.'
-      : (p.complete
-        ? 'That clears level ' + run.lvl + ' for ' + esc(t.title) + '.'
-        : (p.total - p.done) + ' questions here are still not answered right once. They will come back the next time you open this.')) + '</p>';
+      : (run.tid === "PROMISED"
+        ? 'These are the concepts she said out loud would be on the exam. Nothing else on this site has that behind it, so these should be the last thing you look at before you walk in.'
+        : (p.complete
+          ? 'That clears level ' + run.lvl + ' for ' + esc(t.title) + '.'
+          : (p.total - p.done) + ' questions here are still not answered right once. They will come back the next time you open this.'))) + '</p>';
     h += '<div class="actions" style="margin-top:22px">' +
-         (p.complete && !run.her ? '' : '<button class="btn" data-go="quiz:' + run.tid + ':' + run.lvl + '" type="button">Go again</button>') +
-         '<button class="btn' + (p.complete && !run.her ? '' : ' ghost') + '" data-go="path" type="button">Back to the course</button>' +
-         (run.her ? '' : '<button class="btn ghost" data-go="read:' + run.tid + '" type="button">Reread the page</button>') + '</div>';
+         (p.complete && !run.special ? '' : '<button class="btn" data-go="quiz:' + run.tid + ':' + run.lvl + '" type="button">Go again</button>') +
+         '<button class="btn' + (p.complete && !run.special ? '' : ' ghost') + '" data-go="path" type="button">Back to the course</button>' +
+         (run.special ? '' : '<button class="btn ghost" data-go="read:' + run.tid + '" type="button">Reread the page</button>') + '</div>';
     stage.innerHTML = h;
     run = null;
   }
@@ -620,7 +661,7 @@
     if (run) {
       var pct = run.total ? Math.round((run.done / run.total) * 100) : 0;
       h += '<div class="runbar"><span class="lab">' +
-           (run.her ? "Her own questions" : esc(t ? t.title : cur.t) + ' / level ' + run.lvl) + '</span>' +
+           (run.label ? esc(run.label) : esc(t ? t.title : cur.t) + ' / level ' + run.lvl) + '</span>' +
            '<span class="prog"><i style="width:' + pct + '%"></i></span>' +
            '<span class="lab num">' + run.done + ' / ' + run.total + '</span>' +
            '<button class="btn ghost sm" data-go="path" type="button">Leave</button></div>';
@@ -628,7 +669,9 @@
     h += '<div class="meta">' +
          (cur.her ? '<span class="chip her">Hers, word for word</span>'
                   : '<span class="chip on">' + esc(cur.t) + '</span><span class="chip">Level ' + cur.lvl + '</span>') +
-         '<span class="chip">' + (isTf ? "Yes or no" : "Multiple choice") + '</span></div>';
+         '<span class="chip">' + (isTf ? "Yes or no" : "Multiple choice") + '</span>' +
+         (cur.pri && PRILABEL[cur.pri] ? '<span class="chip pri-' + cur.pri + '">' + PRILABEL[cur.pri] + '</span>' : '') +
+         '</div>';
     h += '<h2 class="qtext">' + esc(cur.q) + '</h2><div class="opts" id="opts">';
     opts.forEach(function (o, i) {
       h += '<button class="opt" type="button" data-i="' + i + '">' +
