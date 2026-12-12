@@ -189,6 +189,13 @@
   .chip.pri-promised { border-color: var(--ember); color: var(--ember); }
   .chip.pri-heavy { border-color: var(--accent); color: var(--accent); }
   .chip.pri-background { opacity: .6; }
+  .chip.pri-likely { opacity: .7; }
+  .predsec {
+    border: 1px solid var(--ember); border-left-width: 3px; border-radius: var(--r);
+    padding: 16px 18px; margin-bottom: 20px; background: var(--ember-dim);
+  }
+  .predsec .levelhead { border-bottom-color: color-mix(in srgb, var(--ember) 40%, transparent); }
+  .predsec .pill.open { border-color: var(--ember); color: var(--ember); }
 
   .promised {
     border: 1px solid var(--ember); border-left-width: 3px; border-radius: var(--r);
@@ -345,6 +352,7 @@
     <button type="button" data-mode="pairs">Confusions</button>
     <button type="button" data-mode="misses">Misses</button>
     <button type="button" data-mode="mock">Mock exam</button>
+    <button type="button" data-mode="pred">Predicted exam</button>
   </div>
   <div class="stats">
     <div class="stat"><div class="v" id="sAcc">0%</div><div class="k">Accuracy</div></div>
@@ -359,6 +367,7 @@
 <script src="pairs.js"></script>
 <script src="samples.js"></script>
 <script src="pledges.js"></script>
+<script src="predicted.js"></script>
 <script>
 (function () {
   "use strict";
@@ -367,6 +376,7 @@
   var PAIRS = window.PAIRS || [];
   var SAMPLES = window.SAMPLES || [];
   var PLEDGES = window.PLEDGES || [];
+  var PRED = window.PREDICTED || null;
   var TOPICS = COURSE.topics;
   var KEYS = ["A", "B", "C", "D"];
   var EXAM = new Date(2026, 11, 16, 9, 0, 0);
@@ -553,6 +563,19 @@
     }
     h += '</div>';
 
+    if (PRED && (PRED.questions || []).length) {
+      h += '<section class="predsec"><div class="levelhead">' +
+           '<h3>The predicted exam</h3>' +
+           '<span class="pill open">One fixed paper</span>' +
+           '<span class="meta lab num">' + PRED.questions.length + ' questions</span></div>' +
+           '<p class="note" style="margin:0 0 14px">' +
+           'The fifty questions I think she will actually set, in her exact format and her exact register. ' +
+           'Weighted by what she signalled across the twelve recordings, and every question carries the reason ' +
+           'it is on the paper. Sit this one closest to the exam.</p>' +
+           '<div class="actions" style="margin:0"><button class="btn" data-go="pred" type="button">Sit the predicted exam</button></div>' +
+           '</section>';
+    }
+
     var promisedAll = qsOf("PROMISED", 0);
     if (promisedAll.length) {
       var pp = progress("PROMISED", 0);
@@ -690,6 +713,7 @@
     else if (parts[0] === "pledges") { setMode("pledges"); }
     else if (parts[0] === "quiz") { startRun(parts[1], parseInt(parts[2], 10)); }
     else if (parts[0] === "mock") { setMode("mock"); }
+    else if (parts[0] === "pred") { setMode("pred"); }
     else if (parts[0] === "path") { setMode("path"); }
   });
 
@@ -966,7 +990,7 @@
     p1.forEach(function (q) { qs.push({ q: q, part: 1, pts: 1, ord: orderFor(q) }); });
     p2.forEach(function (q) { qs.push({ q: q, part: 2, pts: 2, ord: orderFor(q) }); });
     p3.forEach(function (q) { qs.push({ q: q, part: 3, pts: 3, ord: orderFor(q) }); });
-    return { qs: qs, i: 0, ans: {}, flag: {}, t0: Date.now(), dur: 180 * 60 * 1000, done: false };
+    return { kind: "mock", qs: qs, i: 0, ans: {}, flag: {}, t0: Date.now(), dur: 180 * 60 * 1000, done: false };
   }
   function fmtClock(ms) {
     if (ms < 0) ms = 0;
@@ -1084,16 +1108,35 @@
     });
     save(); paintStats();
     var pct = Math.round((got / max) * 100);
-    var h = '<div class="meta"><span class="chip on">Mock result</span><span class="chip">' +
+    var isPred = mkState.kind === "pred";
+    var h = '<div class="meta"><span class="chip ' + (isPred ? 'pri-promised' : 'on') + '">' +
+            (isPred ? 'Predicted exam result' : 'Mock result') + '</span><span class="chip">' +
             fmtClock(Math.min(mkState.dur, Date.now() - mkState.t0)) + ' used</span></div>';
     h += '<div class="bigscore"><span class="n1">' + got + '</span><span class="n2">of ' + max + ' points, ' + pct + '%</span></div>';
-    h += '<p class="note">No grade boundary has been published, so read this as a position and not a grade. ' +
-         'The useful part is the table and the ' + wrong.length + ' questions you missed, which are now waiting in Misses.</p>';
-    h += '<p class="note"><b>This mock is harder than her real exam probably is.</b> ' +
-         'Part three draws on level 3, and every wrong option here is built to tempt you. ' +
-         'All eight of her own sample questions sit at the level of my level 1, with options like Regulator and ' +
-         'Adding an ESG logo to fund marketing that nobody would pick. Expect to score higher on the day, and ' +
-         'to finish with time to spare. Do not read a middling score here as a middling grade.</p>';
+    if (isPred) {
+      var byOdds = { promised: { g: 0, m: 0 }, heavy: { g: 0, m: 0 }, likely: { g: 0, m: 0 } };
+      mkState.qs.forEach(function (x, i) {
+        var q = x.q, o = byOdds[q.odds]; if (!o) return;
+        var ti = q.k === "tf" ? (q.a === true ? 0 : 1) : q.a;
+        o.m += x.pts; if (mkState.ans[i] === x.ord.indexOf(ti)) o.g += x.pts;
+      });
+      h += '<p class="note">No grade boundary has been published, so read this as a position and not a grade. ' +
+           'Every question below carries the reason it is on this paper.</p>';
+      h += '<p class="note"><b>Where it counts most.</b> On the questions covering something she promised out loud, ' +
+           'you scored <b>' + byOdds.promised.g + ' of ' + byOdds.promised.m + '</b>. ' +
+           'On what she repeated or dwelt on, ' + byOdds.heavy.g + ' of ' + byOdds.heavy.m + '. ' +
+           'On ordinary core material, ' + byOdds.likely.g + ' of ' + byOdds.likely.m + '. ' +
+           'The first of those three is the one to clear before you walk in.</p>';
+      h += '<p class="note">The ' + wrong.length + ' you missed are now waiting in Misses.</p>';
+    } else {
+      h += '<p class="note">No grade boundary has been published, so read this as a position and not a grade. ' +
+           'The useful part is the table and the ' + wrong.length + ' questions you missed, which are now waiting in Misses.</p>';
+      h += '<p class="note"><b>This mock is harder than her real exam probably is.</b> ' +
+           'Part three draws on level 3, and every wrong option here is built to tempt you. ' +
+           'All eight of her own sample questions sit at the level of my level 1, with options like Regulator and ' +
+           'Adding an ESG logo to fund marketing that nobody would pick. Expect to score higher on the day, and ' +
+           'to finish with time to spare. Do not read a middling score here as a middling grade.</p>';
+    }
     h += '<div class="tablewrap" style="margin-top:22px"><table class="score"><thead><tr>' +
          '<th>Topic</th><th>Points</th><th>Share</th><th style="width:38%"></th></tr></thead><tbody>';
     TOPICS.concat([{ id: "HER", title: "Her own sample questions" }]).forEach(function (t) {
@@ -1103,7 +1146,31 @@
            '</td><td class="n">' + pc + '%</td><td><div class="bar"><i style="width:' + pc + '%"></i></div></td></tr>';
     });
     h += '</tbody></table></div>';
-    if (wrong.length) {
+    if (isPred) {
+      h += '<h3 class="lab" style="margin:28px 0 10px">The whole paper, question by question</h3>';
+      mkState.qs.forEach(function (x, i) {
+        var q = x.q;
+        var rawOpts = q.k === "tf" ? TFWORDS : q.o;
+        var opts = x.ord.map(function (k) { return rawOpts[k]; });
+        var ti = q.k === "tf" ? (q.a === true ? 0 : 1) : q.a;
+        var corr = x.ord.indexOf(ti);
+        var mine = mkState.ans[i];
+        var ok = mine === corr;
+        h += '<div class="expl" style="border-top-width:1px;margin-top:14px">' +
+             '<div class="verdict ' + (ok ? "ok" : "no") + '"><b>' + (i + 1) + '. ' + (ok ? "Right" : "Wrong") + '</b>' +
+             '<span class="chip">' + esc(q.t) + '</span>' +
+             '<span class="chip pri-' + esc(q.odds) + '">' + esc(ODDS[q.odds] || q.odds) + '</span>' +
+             '<span class="lab">' + x.pts + (x.pts === 1 ? ' point' : ' points') + '</span></div>' +
+             '<p><b>' + esc(q.q) + '</b></p>' +
+             '<p>Right answer: ' + esc(opts[corr]) + '. ' +
+             (mine === undefined ? "You left it blank." : (ok ? "" : "You chose: " + esc(opts[mine]) + ".")) + '</p>' +
+             '<p>' + esc(q.why) + '</p>' +
+             (q.trap ? '<div class="trap"><span class="lab">Why the other answer pulls you in</span><p>' + esc(q.trap) + '</p></div>' : "") +
+             (q.why_likely ? '<div class="plher"><span class="lab">Why this one is on the paper</span><p>' + esc(q.why_likely) + '</p></div>' : "") +
+             (q.src ? '<div class="srcline">From: ' + esc(q.src) + '</div>' : "") +
+             '</div>';
+      });
+    } else if (wrong.length) {
       h += '<h3 class="lab" style="margin:28px 0 10px">What you missed</h3>';
       wrong.forEach(function (w) {
         var q = w.x.q;
@@ -1120,10 +1187,75 @@
              '</div>';
       });
     }
-    h += '<div class="actions" style="margin-top:26px"><button class="btn" id="again" type="button">New mock</button>' +
+    h += '<div class="actions" style="margin-top:26px"><button class="btn" id="again" type="button">' +
+         (isPred ? 'Sit it again' : 'New mock') + '</button>' +
          '<button class="btn ghost" data-go="path" type="button">Back to the course</button></div>';
     stage.innerHTML = h;
-    document.getElementById("again").addEventListener("click", function () { mkState = null; renderMockIntro(); });
+    document.getElementById("again").addEventListener("click", function () {
+      var k = isPred; mkState = null; if (k) renderPredIntro(); else renderMockIntro();
+    });
+  }
+
+  /* ---------- the predicted exam ----------
+     A fixed paper in her format, written to be the 50 questions most likely to
+     appear. Question order is fixed so the paper is a thing you can talk about.
+     Option order is shuffled so you cannot learn a position instead of an idea. */
+  var ODDS = {
+    promised: "She promised this out loud",
+    heavy: "She repeated it or spent a long time on it",
+    likely: "Ordinary core material"
+  };
+
+  function buildPred() {
+    var qs = (PRED && PRED.questions || []).map(function (q, i) {
+      q.id = "PX." + (i + 1);
+      q.t = q.topic || "RD";
+      return { q: q, part: q.part, pts: q.part === 1 ? 1 : (q.part === 2 ? 2 : 3), ord: orderFor(q) };
+    });
+    return { kind: "pred", qs: qs, i: 0, ans: {}, flag: {}, t0: Date.now(),
+             dur: 180 * 60 * 1000, done: false };
+  }
+
+  function renderPredIntro() {
+    stage.className = "stage";
+    if (!PRED || !(PRED.questions || []).length) {
+      stage.innerHTML = '<div class="emptybox"><h2 class="qtext" style="margin-bottom:8px">Not built yet</h2>' +
+        '<p class="note">The predicted paper has not been generated into this build.</p></div>';
+      return;
+    }
+    var n = PRED.questions.length;
+    var cnt = { promised: 0, heavy: 0, likely: 0 };
+    PRED.questions.forEach(function (q) { if (cnt[q.odds] !== undefined) cnt[q.odds] += 1; });
+    var p1 = PRED.questions.filter(function (q) { return q.part === 1; }).length;
+    var p2 = PRED.questions.filter(function (q) { return q.part === 2; }).length;
+    var p3 = PRED.questions.filter(function (q) { return q.part === 3; }).length;
+    var pts = p1 + p2 * 2 + p3 * 3;
+
+    var h = '<div class="meta"><span class="chip pri-promised">The predicted exam</span>' +
+            '<span class="chip">' + n + ' questions</span><span class="chip">' + pts + ' points</span>' +
+            '<span class="chip">180 minutes</span></div>';
+    h += '<h2 class="qtext">The paper I think she will set.</h2>';
+    h += '<p class="note">This is not a random draw from the question bank. It is one fixed paper, written to be ' +
+         'the fifty questions most likely to appear on 16 December, in her exact format: ' +
+         p1 + ' true or false at 1 point, ' + p2 + ' multiple choice at 2 points, and ' + p3 + ' at 3 points.</p>';
+    h += '<p class="note">The weighting comes from what she actually signalled across twelve lecture recordings. ' +
+         '<b>' + cnt.promised + '</b> questions cover something she said out loud would be on the exam. ' +
+         '<b>' + cnt.heavy + '</b> cover something she repeated or dwelt on. ' +
+         'The remaining <b>' + cnt.likely + '</b> are ordinary core material that any version of this paper has to touch. ' +
+         'Every question carries a line saying why it is likely, which you see after you submit.</p>';
+    h += '<p class="note">The register is copied from her own eight sample questions. Short stems, four options of similar ' +
+         'length, plain words, and almost no numbers. If this paper feels easier than the Mock, that is deliberate. ' +
+         'The Mock is built to stress you. This one is built to look like the real thing.</p>';
+    h += '<div class="actions"><button class="btn" id="startPred" type="button">Sit the predicted exam</button>' +
+         '<button class="btn ghost" data-go="mock" type="button">Sit the harder mock instead</button></div>';
+    h += '<p class="note" style="margin-top:22px"><b>One honest warning.</b> Nobody has her paper. ' +
+         'She showed sample questions twice, both times in sessions that were not recorded, and never published them. ' +
+         'This is a prediction built from her own words, not a leak. Treat a good score here as a sign you have ' +
+         'covered the right ground, not as a guarantee of the questions.</p>';
+    stage.innerHTML = h;
+    document.getElementById("startPred").addEventListener("click", function () {
+      mkState = buildPred(); renderMockQ(); startClock();
+    });
   }
 
   /* ---------- render switch ---------- */
@@ -1136,6 +1268,7 @@
     if (mode === "pairs") { renderPair(); return; }
     if (mode === "misses") { renderMisses(); return; }
     if (mode === "mock") { if (!mkState || mkState.done) renderMockIntro(); else renderMockQ(); return; }
+    if (mode === "pred") { if (!mkState || mkState.done || mkState.kind !== "pred") renderPredIntro(); else renderMockQ(); return; }
     renderPath();
   }
 
