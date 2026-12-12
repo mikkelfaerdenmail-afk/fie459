@@ -461,6 +461,7 @@
     if (tid === "HER") return SAMPLES;
     if (tid === "PROMISED") return ALL.filter(function (q) { return q.pri === "promised"; });
     if (tid === "PLALL") return allPledged();
+    if (tid === "CALC") return ALL.filter(function (q) { return !!q.calc; });
     if (tid.indexOf("PL.") === 0) return PLMAP[tid.slice(3)] || [];
     return ALL.filter(function (q) { return q.t === tid && (!lvl || q.lvl === lvl); });
   }
@@ -562,6 +563,24 @@
            '<div class="actions"><button class="btn" data-go="mock" type="button">Sit a mock exam</button></div>';
     }
     h += '</div>';
+
+    var calcAll = qsOf("CALC", 0);
+    if (calcAll.length) {
+      var cp = progress("CALC", 0);
+      h += '<section class="promised"><div class="levelhead">' +
+           '<h3>The calculations</h3>' +
+           '<span class="pill open">Bring a calculator</span>' +
+           '<span class="meta lab num">' + cp.done + ' / ' + cp.total + '</span></div>' +
+           '<p class="note" style="margin:0 0 14px">' +
+           'On 8 December she answered on the forum that simple calculation may be required and that ' +
+           'you are allowed to bring a calculator. None of her eight sample questions contains a number, ' +
+           'so this is easy to miss. These are the few sums this course can actually ask: a scenario ' +
+           'value weighted by probabilities, enterprise value to a price per share, a gross margin, ' +
+           'the DuPont chain, integrated value, unexpected loss, a bank spread and coalition coverage. ' +
+           'Every figure you need is in the question.</p>' +
+           '<div class="actions" style="margin:0"><button class="btn" data-go="quiz:CALC:0" type="button">Drill the calculations</button></div>' +
+           '</section>';
+    }
 
     if (PRED && (PRED.questions || []).length) {
       h += '<section class="predsec"><div class="levelhead">' +
@@ -762,13 +781,15 @@
     var todo = qs.filter(function (q) { return !learned(q); });
     if (!todo.length) todo = qs;
     var pl = tid.indexOf("PL.") === 0 ? pledgeOf(tid.slice(3)) : null;
+    if (tid === "CALC") { /* the arithmetic set, drilled as one block */ }
     run = { tid: tid, lvl: lvl, her: tid === "HER",
-            special: tid === "HER" || tid === "PROMISED" || tid === "PLALL" || !!pl,
+            special: tid === "HER" || tid === "PROMISED" || tid === "PLALL" || tid === "CALC" || !!pl,
             pledge: pl,
             label: tid === "HER" ? "Her own questions"
                  : (tid === "PROMISED" ? "What she promised to test"
+                 : (tid === "CALC" ? "The calculations"
                  : (tid === "PLALL" ? "Everything she committed to"
-                 : (pl ? pl.concept : null))),
+                 : (pl ? pl.concept : null)))),
             back: (pl || tid === "PLALL") ? "pledges" : "path",
             queue: shuffle(todo), done: 0, total: todo.length, right: 0 };
     view = "run"; mode = run.back; paintModes();
