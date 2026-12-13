@@ -611,11 +611,11 @@
            '</section>';
     }
 
-    if (PRED && (PRED.questions || []).length) {
+    if (PRED && ((PRED.questions || []).length || (PRED.papers || []).length)) {
       h += '<section class="predsec"><div class="levelhead">' +
            '<h3>The predicted exam</h3>' +
            '<span class="pill open">One fixed paper</span>' +
-           '<span class="meta lab num">' + PRED.questions.length + ' questions</span></div>' +
+           '<span class="meta lab num">' + (PRED.papers ? PRED.papers.length + ' papers' : PRED.questions.length + ' questions') + '</span></div>' +
            '<p class="note" style="margin:0 0 14px">' +
            'The fifty questions I think she will actually set, in her exact format and her exact register. ' +
            'Weighted by what she signalled across the twelve recordings, and every question carries the reason ' +
@@ -1179,6 +1179,7 @@
            'On ordinary core material, ' + byOdds.likely.g + ' of ' + byOdds.likely.m + '. ' +
            'The first of those three is the one to clear before you walk in.</p>';
       h += '<p class="note">The ' + wrong.length + ' you missed are now waiting in Misses.</p>';
+      if (mkState.paper) { if (!st.p) st.p = {}; st.p["pred" + mkState.paper] = got; save(); }
     } else {
       h += '<p class="note">No grade boundary has been published, so read this as a position and not a grade. ' +
            'The useful part is the table and the ' + wrong.length + ' questions you missed, which are now waiting in Misses.</p>';
@@ -1257,35 +1258,56 @@
     likely: "Ordinary core material"
   };
 
+  /* One or more predicted papers. The old single paper shape still loads. */
+  var PAPERS = !PRED ? []
+    : (PRED.papers && PRED.papers.length ? PRED.papers
+       : [{ id: "A", label: "Paper A", questions: PRED.questions || [] }]);
+  var curPaper = 0;
+
+  function paper() { return PAPERS[curPaper] || { id: "A", questions: [] }; }
+
   function buildPred() {
-    var qs = (PRED && PRED.questions || []).map(function (q, i) {
-      q.id = "PX." + (i + 1);
+    var pp = paper();
+    var qs = (pp.questions || []).map(function (q, i) {
+      q.id = "PX" + pp.id + "." + (i + 1);
       q.t = q.topic || "RD";
       return { q: q, part: q.part, pts: q.part === 1 ? 1 : (q.part === 2 ? 2 : 3), ord: orderFor(q) };
     });
-    return { kind: "pred", qs: qs, i: 0, ans: {}, flag: {}, t0: Date.now(),
+    return { kind: "pred", paper: pp.id, qs: qs, i: 0, ans: {}, flag: {}, t0: Date.now(),
              dur: 180 * 60 * 1000, done: false };
   }
 
   function renderPredIntro() {
     stage.className = "stage";
-    if (!PRED || !(PRED.questions || []).length) {
+    if (!PAPERS.length || !(paper().questions || []).length) {
       stage.innerHTML = '<div class="emptybox"><h2 class="qtext" style="margin-bottom:8px">Not built yet</h2>' +
         '<p class="note">The predicted paper has not been generated into this build.</p></div>';
       return;
     }
-    var n = PRED.questions.length;
+    var qlist = paper().questions;
+    var n = qlist.length;
     var cnt = { promised: 0, heavy: 0, likely: 0 };
-    PRED.questions.forEach(function (q) { if (cnt[q.odds] !== undefined) cnt[q.odds] += 1; });
-    var p1 = PRED.questions.filter(function (q) { return q.part === 1; }).length;
-    var p2 = PRED.questions.filter(function (q) { return q.part === 2; }).length;
-    var p3 = PRED.questions.filter(function (q) { return q.part === 3; }).length;
+    qlist.forEach(function (q) { if (cnt[q.odds] !== undefined) cnt[q.odds] += 1; });
+    var p1 = qlist.filter(function (q) { return q.part === 1; }).length;
+    var p2 = qlist.filter(function (q) { return q.part === 2; }).length;
+    var p3 = qlist.filter(function (q) { return q.part === 3; }).length;
     var pts = p1 + p2 * 2 + p3 * 3;
 
-    var h = '<div class="meta"><span class="chip pri-promised">The predicted exam</span>' +
+    var h = '';
+    if (PAPERS.length > 1) {
+      h += '<div class="deckbar">';
+      PAPERS.forEach(function (x, i) {
+        var done = st.p && st.p["pred" + x.id];
+        h += '<button class="seg" type="button" data-paper="' + i + '" aria-pressed="' + (i === curPaper) + '">' +
+             esc(x.label || ("Paper " + x.id)) +
+             (done ? ' &middot; ' + done + ' of 100' : '') + '</button>';
+      });
+      h += '<span class="kbd">Two full papers, no question shared between them</span></div>';
+    }
+    h += '<div class="meta"><span class="chip pri-promised">Predicted exam ' + esc(paper().id) + '</span>' +
             '<span class="chip">' + n + ' questions</span><span class="chip">' + pts + ' points</span>' +
             '<span class="chip">180 minutes</span></div>';
-    h += '<h2 class="qtext">The paper I think she will set.</h2>';
+    h += '<h2 class="qtext">' + esc(paper().title || "The paper I think she will set.") + '</h2>';
     h += '<p class="note">This is not a random draw from the question bank. It is one fixed paper, written to be ' +
          'the fifty questions most likely to appear on 16 December, in her exact format: ' +
          p1 + ' true or false at 1 point, ' + p2 + ' multiple choice at 2 points, and ' + p3 + ' at 3 points.</p>';
@@ -1306,6 +1328,11 @@
     stage.innerHTML = h;
     document.getElementById("startPred").addEventListener("click", function () {
       mkState = buildPred(); renderMockQ(); startClock();
+    });
+    [].forEach.call(stage.querySelectorAll("[data-paper]"), function (b) {
+      b.addEventListener("click", function () {
+        curPaper = parseInt(b.dataset.paper, 10); mkState = null; renderPredIntro();
+      });
     });
   }
 
