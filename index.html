@@ -208,6 +208,32 @@
     color: var(--ember); border: 1px solid var(--ember); border-radius: 2px; padding: 0 4px;
   }
 
+  /* ---------- flashcards ---------- */
+  .deckbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 18px; }
+  .deckbar select, .deckbar button.seg {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+    padding: 6px 11px; border: 1px solid var(--line); background: transparent;
+    color: var(--fg-mute); border-radius: var(--r); cursor: pointer;
+  }
+  .deckbar button.seg[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+  .card {
+    border: 1px solid var(--line); border-radius: var(--r); background: var(--surface);
+    padding: 40px 32px; min-height: 230px; display: flex; flex-direction: column;
+    justify-content: center; cursor: pointer; text-align: center;
+  }
+  .card.flipped { border-color: var(--accent); }
+  .card .front { font-size: 27px; font-weight: 650; letter-spacing: -.015em; line-height: 1.25; }
+  .card .back { font-family: var(--read); font-size: 17.5px; line-height: 1.55; max-width: 62ch; margin: 0 auto; }
+  .card .hint { font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em;
+                text-transform: uppercase; color: var(--fg-mute); margin-top: 20px; }
+  .card .whycore { font-family: var(--mono); font-size: 10px; letter-spacing: .1em;
+                   text-transform: uppercase; color: var(--ember); margin-top: 14px; }
+  .deckmeter { display: flex; gap: 4px; margin: 16px 0 0; }
+  .deckmeter i { height: 4px; flex: 1; background: var(--line); border-radius: 2px; }
+  .deckmeter i.b1 { background: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+  .deckmeter i.b2 { background: color-mix(in srgb, var(--accent) 65%, var(--line)); }
+  .deckmeter i.b3 { background: var(--accent); }
+
   /* ---------- her promises ---------- */
   .plsec { margin-bottom: 30px; }
   .plsec .levelhead h3 { color: var(--fg); }
@@ -353,6 +379,7 @@
     <button type="button" data-mode="misses">Misses</button>
     <button type="button" data-mode="mock">Mock exam</button>
     <button type="button" data-mode="pred">Predicted exam</button>
+    <button type="button" data-mode="cards">Flashcards</button>
   </div>
   <div class="stats">
     <div class="stat"><div class="v" id="sAcc">0%</div><div class="k">Accuracy</div></div>
@@ -368,6 +395,7 @@
 <script src="samples.js"></script>
 <script src="pledges.js"></script>
 <script src="predicted.js"></script>
+<script src="cards.js"></script>
 <script>
 (function () {
   "use strict";
@@ -377,6 +405,7 @@
   var SAMPLES = window.SAMPLES || [];
   var PLEDGES = window.PLEDGES || [];
   var PRED = window.PREDICTED || null;
+  var CARDS = (window.CARDS && window.CARDS.cards) || [];
   var TOPICS = COURSE.topics;
   var KEYS = ["A", "B", "C", "D"];
   var EXAM = new Date(2026, 11, 16, 9, 0, 0);
@@ -658,7 +687,7 @@
 
     stage.innerHTML = h;
     document.getElementById("btnReset").addEventListener("click", function () {
-      st = { q: {}, p: {}, read: {}, streak: 0, best: 0 }; mkState = null; save(); paintStats(); render();
+      st = { q: {}, p: {}, read: {}, fc: {}, streak: 0, best: 0 }; mkState = null; fc.queue = null; save(); paintStats(); render();
     });
   }
 
@@ -733,6 +762,7 @@
     else if (parts[0] === "quiz") { startRun(parts[1], parseInt(parts[2], 10)); }
     else if (parts[0] === "mock") { setMode("mock"); }
     else if (parts[0] === "pred") { setMode("pred"); }
+    else if (parts[0] === "cards") { setMode("cards"); }
     else if (parts[0] === "path") { setMode("path"); }
   });
 
@@ -1279,6 +1309,132 @@
     });
   }
 
+  /* ---------- flashcards ----------
+     One card per term in the course glossary. Boxes 0 to 3: a card you knew
+     moves up a box, a card you missed drops to 0, and the deck always serves
+     the lowest box first. So the ones you do not know keep coming back. */
+  var fc = { deck: "core", dir: "t2d", i: 0, flip: false, queue: null };
+  if (!st.fc) st.fc = {};
+
+  function cardId(c) { return c.t; }
+  function box(c) { var b = st.fc[cardId(c)]; return typeof b === "number" ? b : 0; }
+
+  function deckOf(which) {
+    if (which === "core") return CARDS.filter(function (c) { return c.tier === "core"; });
+    if (which === "all") return CARDS;
+    return CARDS.filter(function (c) { return (c.topics || []).indexOf(which) >= 0; });
+  }
+  function buildQueue() {
+    var d = deckOf(fc.deck).slice();
+    /* lowest box first, then shuffle inside each box so the order is not learned */
+    var byBox = [[], [], [], []];
+    d.forEach(function (c) { byBox[Math.min(3, box(c))].push(c); });
+    fc.queue = shuffle(byBox[0]).concat(shuffle(byBox[1]), shuffle(byBox[2]), shuffle(byBox[3]));
+    fc.i = 0; fc.flip = false;
+  }
+  function rateCard(knew) {
+    var c = fc.queue[fc.i]; if (!c) return;
+    var b = box(c);
+    st.fc[cardId(c)] = knew ? Math.min(3, b + 1) : 0;
+    save();
+    if (!knew) fc.queue.push(c);          /* a miss comes back this round */
+    fc.i += 1; fc.flip = false;
+    renderCards();
+  }
+
+  function renderCards() {
+    stage.className = "stage";
+    if (!CARDS.length) {
+      stage.innerHTML = '<div class="emptybox"><p class="note">No cards in this build.</p></div>';
+      return;
+    }
+    if (!fc.queue) buildQueue();
+
+    var deck = deckOf(fc.deck);
+    var known = deck.filter(function (c) { return box(c) >= 3; }).length;
+    var seen = deck.filter(function (c) { return box(c) > 0; }).length;
+
+    var h = '<div class="deckbar">' +
+      '<button class="seg" type="button" data-deck="core" aria-pressed="' + (fc.deck === "core") + '">The 25 that matter most</button>' +
+      '<button class="seg" type="button" data-deck="all" aria-pressed="' + (fc.deck === "all") + '">All ' + CARDS.length + '</button>' +
+      '<select id="deckTopic"><option value="">By topic</option>';
+    TOPICS.forEach(function (t) {
+      var n = deckOf(t.id).length; if (!n) return;
+      h += '<option value="' + esc(t.id) + '"' + (fc.deck === t.id ? ' selected' : '') + '>' +
+           esc(t.id) + ' ' + esc(t.title) + ' (' + n + ')</option>';
+    });
+    h += '</select>' +
+      '<button class="seg" type="button" id="dirBtn" aria-pressed="' + (fc.dir === "d2t") + '">' +
+      (fc.dir === "t2d" ? "Term first" : "Meaning first") + '</button>' +
+      '<span class="kbd num">' + known + ' of ' + deck.length + ' learned</span></div>';
+
+    var c = fc.queue[fc.i];
+    if (!c) {
+      h += '<div class="emptybox"><h2 class="qtext" style="margin-bottom:8px">Round done</h2>' +
+           '<p class="note">' + known + ' of ' + deck.length + ' cards are in the top box, and ' +
+           seen + ' have been seen at least once. A card reaches the top box after three clean answers in a row.</p>' +
+           '<div class="actions"><button class="btn" id="again" type="button">Go again</button>' +
+           '<button class="btn ghost" data-go="path" type="button">Back to the course</button></div></div>';
+      stage.innerHTML = h;
+      document.getElementById("again").addEventListener("click", function () { buildQueue(); renderCards(); });
+      wireDeckBar();
+      return;
+    }
+
+    var front = fc.dir === "t2d" ? c.t : c.d;
+    var back  = fc.dir === "t2d" ? c.d : c.t;
+    h += '<div class="meta"><span class="chip on">' + esc((c.topics || []).join(" ")) + '</span>' +
+         (c.tier === "core" ? '<span class="chip pri-promised">One of the 25</span>' : '') +
+         '<span class="chip">Card ' + (fc.i + 1) + ' of ' + fc.queue.length + '</span>' +
+         '<span class="chip">Box ' + box(c) + ' of 3</span></div>';
+    h += '<div class="card' + (fc.flip ? ' flipped' : '') + '" id="card">' +
+         (fc.flip
+           ? '<div class="back">' + esc(back) + '</div>' +
+             (c.tier === "core" && (c.why || []).length
+               ? '<div class="whycore">Why it matters: ' + esc(c.why.join(", ")) + '</div>' : '')
+           : '<div class="front">' + esc(front) + '</div>' +
+             '<div class="hint">Click, or press space, to turn it over</div>') +
+         '</div>';
+    h += '<div class="deckmeter">' +
+         deck.map(function (x) { return '<i class="b' + Math.min(3, box(x)) + '"></i>'; }).join('') +
+         '</div>';
+    h += '<div class="actions" style="margin-top:18px">';
+    if (fc.flip) {
+      h += '<button class="btn" id="knew" type="button">I knew it</button>' +
+           '<button class="btn ghost" id="missed" type="button">Not yet</button>' +
+           '<span class="kbd">K for knew, J for not yet</span>';
+    } else {
+      h += '<button class="btn" id="turn" type="button">Turn it over</button>' +
+           '<button class="btn ghost" id="skip" type="button">Skip</button>';
+    }
+    h += '</div>';
+    stage.innerHTML = h;
+
+    document.getElementById("card").addEventListener("click", function () { fc.flip = !fc.flip; renderCards(); });
+    if (fc.flip) {
+      document.getElementById("knew").addEventListener("click", function () { rateCard(true); });
+      document.getElementById("missed").addEventListener("click", function () { rateCard(false); });
+    } else {
+      document.getElementById("turn").addEventListener("click", function () { fc.flip = true; renderCards(); });
+      document.getElementById("skip").addEventListener("click", function () { fc.i += 1; fc.flip = false; renderCards(); });
+    }
+    wireDeckBar();
+  }
+
+  function wireDeckBar() {
+    [].forEach.call(stage.querySelectorAll(".deckbar [data-deck]"), function (b) {
+      b.addEventListener("click", function () { fc.deck = b.dataset.deck; buildQueue(); renderCards(); });
+    });
+    var sel = document.getElementById("deckTopic");
+    if (sel) sel.addEventListener("change", function () {
+      if (sel.value) { fc.deck = sel.value; buildQueue(); renderCards(); }
+    });
+    var db = document.getElementById("dirBtn");
+    if (db) db.addEventListener("click", function () {
+      fc.dir = fc.dir === "t2d" ? "d2t" : "t2d"; fc.flip = false; renderCards();
+    });
+  }
+
   /* ---------- render switch ---------- */
   function render() {
     stage.className = "stage";
@@ -1290,6 +1446,7 @@
     if (mode === "misses") { renderMisses(); return; }
     if (mode === "mock") { if (!mkState || mkState.done) renderMockIntro(); else renderMockQ(); return; }
     if (mode === "pred") { if (!mkState || mkState.done || mkState.kind !== "pred") renderPredIntro(); else renderMockQ(); return; }
+    if (mode === "cards") { renderCards(); return; }
     renderPath();
   }
 
@@ -1321,6 +1478,16 @@
       if (k === "f") { var f = document.getElementById("flag"); if (f) { e.preventDefault(); f.click(); } return; }
       if (e.key === "ArrowRight") { var fw = document.getElementById("fwd"); if (fw) { e.preventDefault(); fw.click(); } return; }
       if (e.key === "ArrowLeft") { var pv = document.getElementById("prev"); if (pv) { e.preventDefault(); pv.click(); } return; }
+      return;
+    }
+    if (mode === "cards") {
+      if (k === " " || k === "enter") {
+        e.preventDefault();
+        var t = document.getElementById("turn"); if (t) { t.click(); return; }
+        var kn = document.getElementById("knew"); if (kn) { kn.click(); return; }
+      }
+      if (k === "k") { var y = document.getElementById("knew"); if (y) { e.preventDefault(); y.click(); } return; }
+      if (k === "j") { var nn = document.getElementById("missed"); if (nn) { e.preventDefault(); nn.click(); } return; }
       return;
     }
     if (!answered) {
