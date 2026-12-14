@@ -1024,12 +1024,15 @@
   /* ---------- mock ---------- */
   var mkState = null, tick = null;
   function buildMock() {
-    /* her own questions always go in, since they are the only real ones */
+    /* her own questions always go in, since they are the only real ones.
+       Questions about the exam's own format are facts worth knowing and are
+       not sustainable finance, so they never go on a paper that simulates it. */
+    var POOL = ALL.filter(function (q) { return !q.admin; });
     var herTf = SAMPLES.filter(function (q) { return q.k === "tf"; });
     var herMc = SAMPLES.filter(function (q) { return q.k === "mc"; });
-    var tf = herTf.concat(shuffle(ALL.filter(function (q) { return q.k === "tf"; })));
-    var easy = herMc.concat(shuffle(ALL.filter(function (q) { return q.k === "mc" && q.lvl <= 2; })));
-    var hard = shuffle(ALL.filter(function (q) { return q.k === "mc" && q.lvl === 3; }));
+    var tf = herTf.concat(shuffle(POOL.filter(function (q) { return q.k === "tf"; })));
+    var easy = herMc.concat(shuffle(POOL.filter(function (q) { return q.k === "mc" && q.lvl <= 2; })));
+    var hard = shuffle(POOL.filter(function (q) { return q.k === "mc" && q.lvl === 3; }));
     var p1 = tf.slice(0, 10);
     while (p1.length < 10 && easy.length) p1.push(easy.pop());
     var p2 = easy.slice(0, 30);
