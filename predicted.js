@@ -1212,7 +1212,7 @@ window.PREDICTED = {
     {
      "part": 2,
      "k": "mc",
-     "q": "A shipping company asks its bank for a loan it did not need last year. In the lecture, the request itself:",
+     "q": "A shipping company asks its bank for a loan it did not need last year. The request itself:",
      "o": [
       "Proves the firm has found a project worth funding",
       "Shows the bank has monitored the firm too little",
