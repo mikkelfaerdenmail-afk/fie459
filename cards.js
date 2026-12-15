@@ -378,17 +378,6 @@ window.CARDS = {
    "tier": "standard"
   },
   {
-   "t": "DEI",
-   "d": "Short for diversity, equity and inclusion. In this paper it is a score from 1 to 5, built from what employees say about fairness and belonging at work.",
-   "topics": [
-    "RD"
-   ],
-   "why": [
-    "it is on the predicted paper"
-   ],
-   "tier": "standard"
-  },
-  {
    "t": "Ethical relativism",
    "d": "The view that morality depends on the context and is subjective. What is right can differ from place to place.",
    "topics": [
@@ -947,15 +936,6 @@ window.CARDS = {
    "tier": "standard"
   },
   {
-   "t": "Best Companies list",
-   "d": "The list of the 100 Best Companies to Work For in America, published every January in Fortune. Firms apply to be considered.",
-   "topics": [
-    "RD"
-   ],
-   "why": [],
-   "tier": "standard"
-  },
-  {
    "t": "Blended finance",
    "d": "Public money standing behind a private investment so the private investor still earns a return. It is used where the risk alone would keep firms away.",
    "topics": [
@@ -1019,15 +999,6 @@ window.CARDS = {
    "tier": "standard"
   },
   {
-   "t": "Cognitive diversity",
-   "d": "Difference in how people think and solve problems, which comes from their background and experience. It is not visible in a headcount.",
-   "topics": [
-    "RD"
-   ],
-   "why": [],
-   "tier": "standard"
-  },
-  {
    "t": "Collective engagement",
    "d": "Several investors pushing the same company at the same time through a coalition. The lecture says this raises the success rate.",
    "topics": [
@@ -1064,37 +1035,10 @@ window.CARDS = {
    "tier": "standard"
   },
   {
-   "t": "Culture Audit",
-   "d": "The other third of that score. It is company reported data on pay, benefits, culture and who the firm employs.",
-   "topics": [
-    "RD"
-   ],
-   "why": [],
-   "tier": "standard"
-  },
-  {
-   "t": "Demographic diversity",
-   "d": "The countable kind. The share of women or minority staff in the workforce, in senior management, or on the board.",
-   "topics": [
-    "RD"
-   ],
-   "why": [],
-   "tier": "standard"
-  },
-  {
    "t": "Descriptive ethical theory",
    "d": "A theory that describes how people in business actually make ethical decisions, and explains what shapes those decisions.",
    "topics": [
     "L2"
-   ],
-   "why": [],
-   "tier": "standard"
-  },
-  {
-   "t": "Diversity (DEI)",
-   "d": "Bringing a range of backgrounds and perspectives into a firm. The paper includes gender, race, age, disability, religion, experience, education and social background.",
-   "topics": [
-    "RD"
    ],
    "why": [],
    "tier": "standard"
@@ -1127,15 +1071,6 @@ window.CARDS = {
    "tier": "standard"
   },
   {
-   "t": "Endogenous",
-   "d": "A variable that is itself driven by other things in the model. If DEI is endogenous, a link with profits cannot be read as cause.",
-   "topics": [
-    "RD"
-   ],
-   "why": [],
-   "tier": "standard"
-  },
-  {
    "t": "Engagement",
    "d": "When an investor uses its rights as an owner to push a company to change, instead of just selling the shares.",
    "topics": [
@@ -1145,28 +1080,10 @@ window.CARDS = {
    "tier": "standard"
   },
   {
-   "t": "Equity (DEI)",
-   "d": "Giving all employees fair access to opportunities, rewards and resources, whatever their background.",
-   "topics": [
-    "RD"
-   ],
-   "why": [],
-   "tier": "standard"
-  },
-  {
    "t": "European Green Bond Standard",
    "d": "The European Union's own standard for green bonds. The lecture lists it as regulation rather than as voluntary principles.",
    "topics": [
     "L10"
-   ],
-   "why": [],
-   "tier": "standard"
-  },
-  {
-   "t": "Figurehead effect",
-   "d": "When a senior woman or minority changes how staff see the firm just by being visible, without doing anything directly.",
-   "topics": [
-    "RD"
    ],
    "why": [],
    "tier": "standard"
@@ -1185,15 +1102,6 @@ window.CARDS = {
    "d": "An estimate of all investable assets in the world, split by asset class. It shows that listed shares are only one slice.",
    "topics": [
     "L10"
-   ],
-   "why": [],
-   "tier": "standard"
-  },
-  {
-   "t": "Grass roots measure",
-   "d": "A measure built from what ordinary staff report, rather than from company policy documents or official statistics.",
-   "topics": [
-    "RD"
    ],
    "why": [],
    "tier": "standard"
@@ -1239,15 +1147,6 @@ window.CARDS = {
    "d": "Risk that belongs to one firm alone. Holding many firms whose fortunes do not move together makes it disappear from a portfolio.",
    "topics": [
     "L9"
-   ],
-   "why": [],
-   "tier": "standard"
-  },
-  {
-   "t": "Inclusion (DEI)",
-   "d": "Making people of all backgrounds feel welcome and respected, so they speak up and are themselves without having to fit in.",
-   "topics": [
-    "RD"
    ],
    "why": [],
    "tier": "standard"
@@ -1554,15 +1453,6 @@ window.CARDS = {
    "d": "Picking a long run trend first, such as clean water, then buying the assets expected to gain from it.",
    "topics": [
     "L8"
-   ],
-   "why": [],
-   "tier": "standard"
-  },
-  {
-   "t": "Trust Index",
-   "d": "A 58 question employee survey run by Great Place to Work. It is two thirds of the score that decides who makes the Best Companies list.",
-   "topics": [
-    "RD"
    ],
    "why": [],
    "tier": "standard"
